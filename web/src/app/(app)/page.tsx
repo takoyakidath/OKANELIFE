@@ -11,6 +11,7 @@ import { HomeEmptyState } from "@/components/home/empty-state";
 import { RecentFeed } from "@/components/home/recent-feed";
 import { RetrospectiveCta } from "@/components/home/retrospective-cta";
 import { CumulativeSpark } from "@/components/charts/cumulative-spark";
+import { currentYearJST } from "@/lib/format";
 
 export default async function HomePage() {
   const [summary, yearly, timeline] = await Promise.all([
@@ -19,7 +20,7 @@ export default async function HomePage() {
     getTimeline(),
   ]);
 
-  const currentYear = new Date().getFullYear();
+  const currentYear = currentYearJST();
 
   if (summary.income_count === 0) {
     return (

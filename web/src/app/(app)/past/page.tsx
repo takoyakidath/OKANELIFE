@@ -1,9 +1,10 @@
 import { getYearlyStats, getMe } from "@/lib/api-server";
 import { PastCleanupList } from "@/components/past/past-cleanup-list";
+import { currentYearJST } from "@/lib/format";
 
 export default async function PastCleanupPage() {
   const [yearly, me] = await Promise.all([getYearlyStats(), getMe()]);
-  const currentYear = new Date().getFullYear();
+  const currentYear = currentYearJST();
 
   const birthYear = me.birth_date ? new Date(me.birth_date).getFullYear() : null;
   const startYear = birthYear ?? currentYear - 14;

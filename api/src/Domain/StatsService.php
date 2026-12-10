@@ -6,10 +6,16 @@ use Okanelife\Support\Database;
 
 final class StatsService
 {
-    public function summary(int $userId): array
+    /** Income dates are Japanese calendar dates, so "today" has to be too. */
+    public static function now(?\DateTimeImmutable $at = null): \DateTimeImmutable
+    {
+        return ($at ?? new \DateTimeImmutable())->setTimezone(new \DateTimeZone('Asia/Tokyo'));
+    }
+
+    public function summary(int $userId, ?\DateTimeImmutable $at = null): array
     {
         $pdo = Database::pdo();
-        $now = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
+        $now = self::now($at);
         $thisMonth = $now->format('Y-m');
         $lastMonth = $now->modify('first day of last month')->format('Y-m');
         $thisYear = $now->format('Y');
@@ -157,7 +163,7 @@ final class StatsService
 
     public function simulation(int $userId): array
     {
-        $now = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
+        $now = self::now();
         $twelveMonthsAgo = $now->modify('-12 months')->format('Y-m-d');
         $pace = $this->sumWhere($userId, 'income_date >= ?', [$twelveMonthsAgo]);
 

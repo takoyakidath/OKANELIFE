@@ -4,6 +4,7 @@ namespace Okanelife\Domain;
 
 use Okanelife\Support\Database;
 use Okanelife\Support\Uuid;
+use Okanelife\Support\Validator;
 
 final class IncomeRepository
 {
@@ -129,7 +130,7 @@ final class IncomeRepository
     {
         $decoded = base64_decode($cursor, true);
         if ($decoded === false || !str_contains($decoded, '|')) {
-            throw new \InvalidArgumentException('invalid cursor');
+            Validator::fail('invalid cursor');
         }
         [$date, $id] = explode('|', $decoded, 2);
         return [$date, (int) $id];

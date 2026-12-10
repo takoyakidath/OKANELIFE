@@ -67,6 +67,10 @@ final class ImportService
 
     public function apply(int $userId, string $previewToken, string $policy): array
     {
+        // The token becomes a file name, so only accept the shape preview() issues.
+        if (!preg_match('/^[0-9a-f]{48}$/', $previewToken)) {
+            throw new ImportException('復元内容を確認できませんでした');
+        }
         $path = self::previewDir() . "/{$previewToken}.json";
         if (!is_file($path)) {
             throw new ImportException('復元内容の有効期限が切れました。もう一度アップロードしてください。');
@@ -98,7 +102,9 @@ final class ImportService
             $pdo->commit();
         } catch (\Throwable $e) {
             $pdo->rollBack();
-            throw new ImportException('復元中にエラーが発生しました: ' . $e->getMessage());
+            // SQL error text is for the server log, not the browser.
+            error_log('import: ' . $e->getMessage());
+            throw new ImportException('復元中にエラーが発生しました。ファイルの内容を確認してください。');
         }
 
         unlink($path);
@@ -111,9 +117,10 @@ final class ImportService
     {
         $map = [];
         foreach ($items as $item) {
+            $revived = $this->reviveIfDeleted($userId, 'companies', $item['uuid']);
             $existing = (new CompanyRepository())->findByUuidForUser($item['uuid'], $userId);
             if ($existing !== null) {
-                if ($policy === 'overwrite') {
+                if ($revived || $policy === 'overwrite') {
                     (new CompanyRepository())->update((int) $existing['id'], [
                         'name' => $item['name'],
                         'memo' => $item['memo'] ?? null,
@@ -168,12 +175,13 @@ final class ImportService
     {
         $map = [];
         foreach ($items as $item) {
+            $revived = $this->reviveIfDeleted($userId, 'incomes', $item['uuid']);
             $existing = (new IncomeRepository())->findByUuidForUser($item['uuid'], $userId);
             $companyId = isset($item['company_uuid']) ? ($companyMap[$item['company_uuid']] ?? null) : null;
             $sourceId = isset($item['source_uuid']) ? ($sourceMap[$item['source_uuid']] ?? null) : null;
 
             if ($existing !== null) {
-                if ($policy === 'overwrite') {
+                if ($revived || $policy === 'overwrite') {
                     (new IncomeRepository())->update((int) $existing['id'], [
                         'amount' => $item['amount'],
                         'amount_precision' => $item['amount_precision'],
@@ -209,12 +217,13 @@ final class ImportService
     private function importEvents(int $userId, array $items, string $policy, array $companyMap, array $incomeMap): void
     {
         foreach ($items as $item) {
+            $revived = $this->reviveIfDeleted($userId, 'events', $item['uuid']);
             $existing = (new EventRepository())->findByUuidForUser($item['uuid'], $userId);
             $companyId = isset($item['company_uuid']) ? ($companyMap[$item['company_uuid']] ?? null) : null;
             $incomeId = isset($item['income_uuid']) ? ($incomeMap[$item['income_uuid']] ?? null) : null;
 
             if ($existing !== null) {
-                if ($policy === 'overwrite') {
+                if ($revived || $policy === 'overwrite') {
                     (new EventRepository())->update((int) $existing['id'], [
                         'title' => $item['title'],
                         'description' => $item['description'] ?? null,
@@ -237,9 +246,22 @@ final class ImportService
         }
     }
 
+    /**
+     * Soft-deleted rows still occupy their (uuid, user_id) unique key, so a
+     * restore has to revive them rather than insert a second copy.
+     */
+    private function reviveIfDeleted(int $userId, string $table, string $uuid): bool
+    {
+        $stmt = Database::pdo()->prepare(
+            "UPDATE {$table} SET deleted_at = NULL WHERE uuid = ? AND user_id = ? AND deleted_at IS NOT NULL"
+        );
+        $stmt->execute([$uuid, $userId]);
+        return $stmt->rowCount() > 0;
+    }
+
     private function existingUuids(int $userId, string $table): array
     {
-        $stmt = Database::pdo()->prepare("SELECT uuid FROM {$table} WHERE user_id = ?");
+        $stmt = Database::pdo()->prepare("SELECT uuid FROM {$table} WHERE user_id = ? AND deleted_at IS NULL");
         $stmt->execute([$userId]);
         return array_flip($stmt->fetchAll(\PDO::FETCH_COLUMN));
     }

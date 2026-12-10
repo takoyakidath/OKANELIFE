@@ -6,6 +6,14 @@ const yenFormatter = new Intl.NumberFormat("ja-JP", {
   maximumFractionDigits: 0,
 });
 
+/** The year it is in Japan. Server Components run in UTC, where
+ * `getFullYear()` stays on the old year until 9:00 on New Year's Day. */
+export function currentYearJST(now: Date = new Date()): number {
+  return Number(
+    new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Tokyo", year: "numeric" }).format(now)
+  );
+}
+
 export function formatYen(amount: number | null): string {
   if (amount === null) return "金額不明";
   return yenFormatter.format(amount);
