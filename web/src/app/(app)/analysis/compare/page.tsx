@@ -1,11 +1,11 @@
 import { getYearComparison } from "@/lib/api-server";
-import { formatCompactYen } from "@/lib/format";
+import { formatCompactYen, currentYearJST } from "@/lib/format";
 
 export default async function CompareYearsPage({
   searchParams,
 }: PageProps<"/analysis/compare">) {
   const params = await searchParams;
-  const now = new Date().getFullYear();
+  const now = currentYearJST();
   const a = Number(params.a) || now - 1;
   const b = Number(params.b) || now;
 

@@ -13,9 +13,10 @@ import { MonthlyBarChart } from "@/components/charts/monthly-bar-chart";
 import { YearlyBarChart } from "@/components/charts/yearly-bar-chart";
 import { CategoryDonutChart } from "@/components/charts/category-donut-chart";
 import { AgeLineChart } from "@/components/charts/age-line-chart";
+import { currentYearJST } from "@/lib/format";
 
 export default async function AnalysisPage() {
-  const currentYear = new Date().getFullYear();
+  const currentYear = currentYearJST();
   const [monthly, yearly, bySource, byCompany, me] = await Promise.all([
     getMonthlyStats(currentYear),
     getYearlyStats(),

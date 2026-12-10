@@ -1,6 +1,8 @@
 <?php
 
 use Okanelife\Domain\CompanyRepository;
+use Okanelife\Domain\EventRepository;
+use Okanelife\Domain\ImportException;
 use Okanelife\Domain\ExportJobRepository;
 use Okanelife\Domain\ExportService;
 use Okanelife\Domain\ImportService;
@@ -83,5 +85,56 @@ return [
         } finally {
             @unlink($completedJob['file_path']);
         }
+    },
+
+    'Restoring a backup revives records deleted after the export' => function () {
+        $userId = (int) test_create_user()['id'];
+        $incomes = new IncomeRepository();
+        $company = (new CompanyRepository())->findOrCreateByName($userId, '喫茶店');
+        $income = $incomes->create($userId, [
+            'amount' => 5000, 'amount_precision' => 'exact',
+            'income_date' => '2026-02-01', 'date_precision' => 'day',
+            'source_id' => null, 'company_id' => $company['id'], 'memo' => null,
+        ]);
+        $event = (new EventRepository())->create($userId, [
+            'title' => '初出勤', 'event_date' => '2026-02-01', 'company_id' => $company['id'],
+        ]);
+
+        $jobRepo = new ExportJobRepository();
+        $job = $jobRepo->create($userId, 'manual');
+        (new ExportService())->processJob($job);
+        $zip = $jobRepo->findById((int) $job['id'])['file_path'];
+
+        try {
+            $incomes->softDelete((int) $income['id']);
+            (new EventRepository())->softDelete((int) $event['id']);
+            (new CompanyRepository())->softDelete((int) $company['id']);
+
+            $service = new ImportService();
+            $preview = $service->preview($userId, $zip);
+            assert_equal(0, $preview['duplicates'], 'deleted rows are not duplicates');
+            $service->apply($userId, $preview['preview_token'], 'skip');
+
+            assert_equal(1, count($incomes->listForUser($userId)['items']));
+            assert_equal(1, count((new EventRepository())->listForUser($userId)));
+            assert_equal('喫茶店', (new CompanyRepository())->listForUser($userId)[0]['name']);
+        } finally {
+            @unlink($zip);
+        }
+    },
+
+    'Import rejects a preview token that is not one it issued' => function () {
+        $userId = (int) test_create_user()['id'];
+        // A well-formed preview file sitting outside the preview directory.
+        $outside = dirname(ImportService::previewDir()) . '/traversal-test.json';
+        file_put_contents($outside, json_encode(['user_id' => $userId, 'data' => []]));
+        try {
+            (new ImportService())->apply($userId, '../traversal-test', 'skip');
+        } catch (ImportException $e) {
+            return;
+        } finally {
+            @unlink($outside);
+        }
+        throw new \RuntimeException('expected ImportException');
     },
 ];

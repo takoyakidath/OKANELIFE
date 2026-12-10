@@ -20,7 +20,7 @@ final class StatsController
 
     public function monthly(Request $request): Response
     {
-        $year = (int) ($request->queryParam('year') ?? gmdate('Y'));
+        $year = (int) ($request->queryParam('year') ?? StatsService::now()->format('Y'));
         return Response::json($this->stats->monthly($request->userId, $year));
     }
 
@@ -55,8 +55,8 @@ final class StatsController
 
     public function compareYears(Request $request): Response
     {
-        $a = (int) ($request->queryParam('a') ?? gmdate('Y') - 1);
-        $b = (int) ($request->queryParam('b') ?? gmdate('Y'));
+        $a = (int) ($request->queryParam('a') ?? (int) StatsService::now()->format('Y') - 1);
+        $b = (int) ($request->queryParam('b') ?? StatsService::now()->format('Y'));
         return Response::json($this->stats->compareYears($request->userId, $a, $b));
     }
 }

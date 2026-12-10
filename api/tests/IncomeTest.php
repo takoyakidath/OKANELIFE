@@ -139,4 +139,14 @@ return [
         sort($cumulativeValues);
         assert_equal([10000, 50000], array_map('intval', $cumulativeValues));
     },
+
+    'A malformed cursor is a validation error, not a server error' => function () {
+        $userId = (int) test_create_user()['id'];
+        try {
+            (new \Okanelife\Domain\IncomeRepository())->listForUser($userId, [], 'garbage!');
+        } catch (\Okanelife\Support\ValidationException $e) {
+            return;
+        }
+        throw new \RuntimeException('expected ValidationException');
+    },
 ];
